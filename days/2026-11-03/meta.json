@@ -1,0 +1,13 @@
+{
+ "date": "2026-11-03",
+ "snotel_date": "2026-11-02",
+ "snotel_date_label": "2 November",
+ "date_label": "3 November 2026",
+ "nyrs": 23,
+ "snotel_median_pct": 83.0,
+ "snotel_index_pct": 124.06519654841803,
+ "grid_median_pct": 191.6666717529297,
+ "n_snotel": 118,
+ "grid_median_danom_cm": 10.300000190734863,
+ "depth_median_years": "2004-2026"
+}

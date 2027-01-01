@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colorado snowpack map</title>
+<meta name="claude:search" content="Interactive map of Colorado snowpack for one day, statewide with zoom presets for the Front Range, Park Range, Summit and Vail, Elk Mountains, San Juans, Grand Mesa and Sangre de Cristo: snow water equivalent as percent of median, snow depth minus median, snow depth and snow water equivalent from SNODAS over a shaded-relief terrain map with major roads, counties and towns. Hover or click anywhere for the values at that spot, or on a SNOTEL station dot for its reading and median. A snow map, snowpack viewer or terrain map with layer switcher.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8fb,#0b1a28);--panel:light-dark(#ffffff,#10243a);--ink:light-dark(#0b2236,#e4eef6);--mute:light-dark(#4d6275,#9fb4c6);--line:light-dark(#d5e1ea,#23405c);--acc:#c8323f;--blue:#1c5f9e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100vh}
+#map{height:100%;background:#e9e4d6}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:22px 22px 28px}
+h1{font:600 30px/1.08 "Space Grotesk",Inter,sans-serif;margin:0 0 6px}
+.date{color:var(--mute);margin:0 0 16px;font-size:15px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.fig{background:var(--bg);border-radius:10px;padding:10px 10px 8px}
+.fig b{display:block;font:600 26px/1.1 "Space Grotesk",sans-serif}
+.fig b.low{color:var(--acc)}
+.fig span{font-size:13px;color:var(--mute);line-height:1.3;display:block}
+h2{font:600 15px/1.3 Inter,sans-serif;margin:18px 0 8px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.seg label{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:15px}
+.datebar{display:flex;gap:6px;align-items:center;margin:0 0 14px}
+.datebar input{flex:1;min-width:0;font:500 15px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
+.datebar button{font:600 15px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-width:44px;min-height:44px;padding:0 12px;cursor:pointer}
+.datebar button:disabled{opacity:.4;cursor:default}
+#date-note{font-size:13px;color:var(--acc);margin:-8px 0 12px}
+.zoom{display:flex;flex-wrap:wrap;gap:6px}
+.zoom button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:7px 12px;min-height:36px;cursor:pointer}
+.zoom button:hover{border-color:var(--blue)}
+.seg input{accent-color:var(--blue);width:18px;height:18px}
+.seg label:has(input:checked){border-color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent)}
+.row{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+input[type=range]{width:100%;accent-color:var(--blue);height:28px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.legend{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:6px;padding:0 12px}
+.legend i{height:14px;display:block}
+.legend small{font-size:12px;color:var(--mute);justify-self:start;white-space:nowrap;transform:translateX(-50%)}
+#info{background:var(--bg);border-radius:10px;padding:12px;font-size:15px;min-height:64px}
+#info dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}
+#info dt{color:var(--mute)}#info dd{margin:0;font-weight:500}
+.notes{font-size:13px;color:var(--mute);margin-top:18px;line-height:1.45}
+.notes a{color:inherit}
+#status{position:absolute;z-index:1000;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:8px;font-size:14px;box-shadow:0 2px 8px #0003}
+.city{font:600 13px/1 Inter,sans-serif;color:#1a1a1a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap}
+.city:before{content:"";display:inline-block;width:6px;height:6px;background:#1a1a1a;margin-right:4px;vertical-align:1px}
+.leaflet-popup-content{font:14px/1.45 Inter,sans-serif;margin:10px 14px}
+.leaflet-popup-content b{font-size:15px}
+.leaflet-popup-content table{border-collapse:collapse}
+.leaflet-popup-content td{padding:1px 10px 1px 0}
+.leaflet-popup-content td:first-child{color:#55697b}
+.road-tip{font:600 12px Inter,sans-serif}
+#hover{position:absolute;z-index:900;pointer-events:none;background:#fffffff2;color:#0b2236;border-radius:8px;padding:6px 9px;font:13px/1.35 Inter,sans-serif;box-shadow:0 2px 8px #0003;white-space:nowrap;display:none}
+#hover b{font:600 15px/1.2 'Space Grotesk',Inter,sans-serif;display:block}
+#hover span{color:#4d6275}
+.leaflet-container{font-family:Inter,sans-serif}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line)}#map{height:62vh}}
+@media(prefers-reduced-motion:reduce){.leaflet-fade-anim .leaflet-popup,.leaflet-zoom-anim .leaflet-zoom-animated{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div style="position:relative;min-height:0">
+  <div id="map" role="application" aria-label="Snowpack map"></div>
+  <div id="status">Loading map data…</div>
+  <div id="hover" aria-hidden="true"></div>
+</div>
+<aside>
+  <h1 id="title">Snowpack map</h1>
+  <p class="date" id="date">SNODAS and SNOTEL</p>
+  <div class="datebar" role="group" aria-label="Choose day">
+    <button type="button" id="day-prev" aria-label="Previous day">‹</button>
+    <input type="date" id="day" aria-label="Day shown">
+    <button type="button" id="day-next" aria-label="Next day">›</button>
+    <button type="button" id="day-latest">Latest</button>
+  </div>
+  <p id="date-note" hidden></p>
+  <p class="date" id="figs-scope" style="margin:0 0 6px;font-size:13px">Whole map</p>
+  <div class="figs" id="figs" aria-live="polite"></div>
+
+  <h2>Map layer</h2>
+  <div class="seg" role="radiogroup" aria-label="Map layer">
+    <label><input type="radio" name="layer" id="ly-pct" value="pct" checked>% of median</label>
+    <label><input type="radio" name="layer" id="ly-danom" value="danom">Depth vs median</label>
+    <label><input type="radio" name="layer" id="ly-depth" value="depth">Snow depth</label>
+    <label><input type="radio" name="layer" id="ly-swe" value="swe">Water equivalent</label>
+    <label><input type="radio" name="layer" id="ly-none" value="none">Terrain only</label>
+  </div>
+  <div id="legend-wrap"><h2 id="legend-title"></h2><div class="legend" id="legend"></div></div>
+  <h2>Units</h2>
+  <div class="seg" role="radiogroup" aria-label="Units">
+    <label><input type="radio" name="units" id="u-metric" value="metric" checked>Metric</label>
+    <label><input type="radio" name="units" id="u-imperial" value="imperial">Imperial</label>
+  </div>
+  <label class="row" for="opacity">Layer opacity</label>
+  <input type="range" id="opacity" min="0" max="100" value="75" aria-label="Layer opacity">
+
+  <div id="zoom-wrap" hidden><h2>Zoom to</h2><div class="zoom" id="zoom"></div></div>
+
+  <h2>Show</h2>
+  <label class="row"><input type="checkbox" id="show-snotel" checked>SNOTEL stations</label>
+  <label class="row"><input type="checkbox" id="show-roads" checked>Major roads</label>
+  <label class="row"><input type="checkbox" id="show-counties" checked>County and state lines</label>
+  <label class="row"><input type="checkbox" id="show-towns" checked>Towns</label>
+
+  <h2>At the point you click</h2>
+  <p class="date" style="margin:-4px 0 8px">Hover over the map for a quick reading.</p>
+  <div id="info">Click anywhere on the map, or on a station dot.</div>
+
+  <p class="notes" id="notes"></p>
+</aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const status = t => { $('status').textContent = t; $('status').style.display = t ? '' : 'none'; };
+
+async function getJSON(name) {
+  const r = await fetch(name);
+  if (!r.ok) throw new Error(name + ' ' + r.status);
+  const reader = r.body.getReader(); let n = 0; const parts = [];
+  for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); n += value.length; status(`Loading ${name} … ${(n/1024).toFixed(0)} KB`); }
+  return JSON.parse(new TextDecoder().decode(new Uint8Array(await new Blob(parts).arrayBuffer())));
+}
+async function decodeGrid(b64, fields, n) {
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+  const o = {}; fields.forEach((f, i) => o[f] = new Int16Array(buf, i * n * 2, n)); return o;
+}
+async function getBin(name) {
+  const r = await fetch(name);
+  if (!r.ok) throw new Error(name + ' ' + r.status);
+  const reader = r.body.getReader(); let n = 0; const parts = [];
+  for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); n += value.length; status(`Loading ${name} … ${(n/1048576).toFixed(1)} MB`); }
+  return new Blob(parts).arrayBuffer();
+}
+
+let towns = [];
+
+let onStation = false, map, grid, meta, stat, dates = [], dayShown = null, loadSeq = 0, elevArr, overlays = {}, active = 'pct', snotelLayer, roadsLayer, countyLayer, townLayer;
+
+let imperial = false;
+try { imperial = localStorage.getItem('snowmap-units') === 'imperial'; } catch (e) {}
+const sgn = x => (x > 0 ? '+' : x < 0 ? '\u2212' : '±') + Math.abs(x).toFixed(0);
+const inch = mm => { const v = mm / 25.4; return (Math.abs(v) < 10 && v !== 0 ? v.toFixed(1) : v.toFixed(0)) + ' in'; };
+const U = {                                     // all inputs in metric: mm of snow/SWE, cm of anomaly, m of elevation
+  depth: mm => imperial ? inch(mm) : `${(mm / 10).toFixed(0)} cm`,
+  swe:   mm => imperial ? inch(mm) : `${Math.round(mm)} mm`,
+  anom:  cm => imperial ? `${sgn(cm / 2.54)} in` : `${sgn(cm)} cm`,
+  elev:  m  => imperial ? `${Math.round(m * 3.281).toLocaleString()} ft` : `${Math.round(m).toLocaleString()} m`,
+};
+// layer key for the chosen units: imperial has its own images and round-inch legends (<layer>_in)
+const lkey = k => imperial && meta && meta.legend[k + '_in'] ? k + '_in' : k;
+const tick = b => b < 0 ? '\u2212' + (-b) : `${b}`;
+function setOverlays() { for (const k of Object.keys(overlays)) overlays[k].setUrl(`days/${dayShown}/${lkey(k)}.png`); }
+function legendHTML(k) {
+  const L = meta.legend[lkey(k)];
+  $('legend-title').textContent = `${L.label} (${L.unit})`;
+  const b = L.bounds, both = L.colors.length > b.length;
+  const labs = both ? ['', ...b.slice(0, -1).map(x => (x > 0 ? '+' : '') + tick(x)), '+' + tick(b[b.length - 1]) + '+']
+                    : [...b.slice(0, -1).map(tick), tick(b[b.length - 1]) + '+'];
+  const n = L.colors.length;
+  const el = $('legend'); el.style.setProperty('--n', n);
+  el.innerHTML = L.colors.map(c => `<i style="background:${c}"></i>`).join('') +
+    labs.map(t => `<small>${esc(t)}</small>`).join('');
+  // each tick is centred on its boundary; on a narrow panel hide any that would touch the previous one shown (the last tick always stays)
+  const ticks = [...el.querySelectorAll('small')], shown = [];
+  for (const t of ticks) {
+    const r = t.getBoundingClientRect();
+    if (!r.width) continue;
+    const prev = shown[shown.length - 1];
+    if (!prev || r.left >= prev.r.right + 2) { shown.push({t, r}); continue; }
+    if (t === ticks[ticks.length - 1]) { prev.t.style.visibility = 'hidden'; shown.pop(); shown.push({t, r}); }
+    else t.style.visibility = 'hidden';
+  }
+}
+let legT; addEventListener('resize', () => { clearTimeout(legT); legT = setTimeout(() => { if (meta && active !== 'none') legendHTML(active); }, 150); });
+// colour of value v in layer k's legend; below the first bound of a one-sided scale = no snow (white)
+function binColor(k, v) {
+  if (v == null || !meta.legend[k]) return '#9a9a9a';
+  const L = meta.legend[lkey(k)], b = L.bounds; let i = 0;
+  if (L.scale) v *= L.scale;                                   // metric value -> inches
+  while (i < b.length && v >= b[i]) i++;
+  if (L.colors.length > b.length) return L.colors[i];
+  return i === 0 ? '#ffffff' : L.colors[i - 1];
+}
+// SNODAS median depth (mm) in the 1 km cell under a station
+const stDmed = s => { const v = grid && lookup(s.lat, s.lon); return v ? v.dmed : null; };
+// station value in the units of layer k
+function stVal(s, k) {
+  if (k === 'pct') return s.pct;
+  if (k === 'depth') return s.depth_in == null ? null : s.depth_in * 2.54;
+  if (k === 'swe') return s.swe_in == null ? null : s.swe_in * 25.4;
+  if (k === 'danom') { const m = stDmed(s); return s.depth_in == null || m == null ? null : s.depth_in * 2.54 - m / 10; }
+  return null;
+}
+function stLabel(s, k) {
+  const v = stVal(s, k);
+  if (k === 'none') return esc(s.name);
+  if (v == null) return `${esc(s.name)}: —`;
+  const t = k === 'pct' ? `${v}% of median` : k === 'depth' ? `${U.depth(v * 10)} deep` :
+            k === 'swe' ? `${U.swe(v)} water equiv.` : `${U.anom(v)} vs SNODAS median depth`;
+  return `${esc(s.name)}: ${t}`;
+}
+let stMarkers = [], lastInfo = null;
+// key figures: median SNOTEL % of median, median SNODAS cell % of median, stations; for the whole map or the view
+function renderFigs(stPct, gPct, nSt, whole) {
+  const f = (v, t, low) => `<div class="fig"><b class="${low ? 'low' : ''}">${esc(v)}</b><span>${esc(t)}</span></div>`;
+  $('figs-scope').textContent = whole ? 'Whole map' : 'In the current view';
+  $('figs').innerHTML =
+    f(stPct == null ? '—' : Math.round(stPct) + '%', stPct == null ? 'no SNOTEL % of median in view' : 'SNOTEL, total SWE ÷ total 1991–2020 median', stPct != null && stPct < 90) +
+    f(gPct == null ? '—' : Math.round(gPct) + '%', gPct == null ? 'too little normal snow in view' : `SNODAS grid, vs ${meta.nyrs}-year median`, gPct != null && gPct < 90) +
+    f(nSt, nSt === 1 ? 'SNOTEL station in view' : whole ? 'SNOTEL stations on the map' : 'SNOTEL stations in view', false);
+}
+const median = a => { if (!a.length) return null; a.sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+function updateFigs() {
+  if (!grid || !map) return;
+  const b = map.getBounds(), [W, S, E, N] = meta.extent;
+  const s = Math.max(b.getSouth(), S), n = Math.min(b.getNorth(), N), w = Math.max(b.getWest(), W), e = Math.min(b.getEast(), E);
+  const whole = b.getSouth() <= S && b.getNorth() >= N && b.getWest() <= W && b.getEast() >= E;
+  if (s >= n || w >= e) { renderFigs(null, null, 0, false); return; }
+  const inView = stMarkers.map(([, st]) => st).filter(st => st.lat >= s && st.lat <= n && st.lon >= w && st.lon <= e);
+  const idx = inView.filter(st => st.pct != null && st.swe_in != null && st.swe_med_in);
+  const sm = idx.reduce((a, st) => a + st.swe_med_in, 0);
+  const stPct = sm > 0 ? 100 * idx.reduce((a, st) => a + st.swe_in, 0) / sm : null;     // NRCS method: total SWE / total median
+  const i0 = Math.max(0, Math.ceil((grid.lat0 - n) / grid.d)), i1 = Math.min(grid.ny - 1, Math.floor((grid.lat0 - s) / grid.d));
+  const j0 = Math.max(0, Math.ceil((w - grid.lon0) / grid.d)), j1 = Math.min(grid.nx - 1, Math.floor((e - grid.lon0) / grid.d));
+  const vals = [];
+  for (let i = i0; i <= i1; i++) { const r = i * grid.nx; for (let j = j0; j <= j1; j++) { const v = grid.pct[r + j]; if (v >= 0) vals.push(v); } }
+  renderFigs(stPct, median(vals), inView.length, whole);
+}
+function recolorStations() {
+  for (const [m, s] of stMarkers) {
+    m.setStyle({fillColor: active === 'none' ? '#ffffff' : binColor(active, stVal(s, active))});
+    m.setTooltipContent(stLabel(s, active));
+  }
+}
+function setLayer(k) {
+  active = k;
+  for (const [key, ov] of Object.entries(overlays)) { if (key === k) ov.addTo(map); else ov.remove(); }
+  $('legend-wrap').style.display = k === 'none' ? 'none' : '';
+  if (k !== 'none') legendHTML(k);
+  setOpacity();
+  if (snotelLayer) { recolorStations(); snotelLayer.bringToFront(); }
+}
+function setOpacity() { const o = $('opacity').value / 100; for (const ov of Object.values(overlays)) ov.setOpacity(o); }
+
+function lookup(lat, lon) {
+  const i = Math.round((grid.lat0 - lat) / grid.d), j = Math.round((lon - grid.lon0) / grid.d);
+  if (i < 0 || j < 0 || i >= grid.ny || j >= grid.nx) return null;
+  const k = i * grid.nx + j, v = a => grid[a][k] < 0 ? null : grid[a][k];
+  const o = {swe: v('swe'), depth: v('depth'), dmed: grid.dmed ? v('dmed') : null, elev: v('elev'), pct: v('pct')};
+  o.danom = o.depth == null || o.dmed == null || (o.depth < 10 && o.dmed < 10) ? null : (o.depth - o.dmed) / 10;   // cm
+  return o;
+}
+const fmtAnom = v => v.danom == null ? (v.depth != null ? 'no snow, none normally' : '—') : U.anom(v.danom);
+const fmtIn = (mm, unit) => mm == null ? '—' : unit === 'cm' ? U.depth(mm) : U.swe(mm);
+function pointHTML(lat, lon, v) {
+  if (!v) return 'Outside the mapped area.';
+  const pct = v.pct == null ? (v.swe != null ? (imperial ? 'normally < 0.4 in SWE here' : 'normally < 1 cm SWE here') : '—') : v.pct + '%';
+  return `<dl><dt>Location</dt><dd>${lat.toFixed(3)}°N, ${(-lon).toFixed(3)}°W</dd>
+    <dt>Elevation</dt><dd>${v.elev == null ? '—' : U.elev(v.elev)}</dd>
+    <dt>Snow depth</dt><dd>${fmtIn(v.depth, 'cm')}</dd>
+    <dt>Median depth</dt><dd>${fmtIn(v.dmed, 'cm')}</dd>
+    <dt>Depth vs median</dt><dd>${fmtAnom(v)}</dd>
+    <dt>Water equiv.</dt><dd>${fmtIn(v.swe, 'mm')}</dd>
+    <dt>% of median</dt><dd>${esc(pct)}</dd></dl>`;
+}
+function stationHTML(s) {
+  const r = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  return `<b>${esc(s.name)}</b> SNOTEL<br><table>
+    ${r('Elevation', s.elev_ft == null ? '—' : U.elev(s.elev_ft * 0.3048))}
+    ${r('Water equiv.', s.swe_in == null ? '—' : (imperial ? `${s.swe_in.toFixed(1)} in` : U.swe(s.swe_in * 25.4)))}
+    ${r('Median, 1991–2020', s.swe_med_in == null ? '—' : (imperial ? `${s.swe_med_in.toFixed(1)} in` : U.swe(s.swe_med_in * 25.4)))}
+    ${r('% of median', s.pct == null ? '—' : `<b style="color:${s.pct < 70 ? '#c8323f' : 'inherit'}">${s.pct}%</b>`)}
+    ${r('Snow depth', s.depth_in == null ? '—' : (imperial ? `${s.depth_in} in` : U.depth(s.depth_in * 25.4)))}
+    ${s.depth_med_in == null ? '' : r('Median depth', imperial ? `${s.depth_med_in} in` : U.depth(s.depth_med_in * 25.4))}
+    ${(() => { const m = stDmed(s), a = stVal(s, 'danom'); return m == null ? '' :
+        r('SNODAS median depth here', U.depth(m)) + r('Depth vs that median', a == null ? '—' : U.anom(a)); })()}
+    </table><a href="https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=${encodeURIComponent(s.id)}">NRCS station page</a>`;
+}
+
+function renderHeader() {
+  $('date').textContent = meta.snotel_date
+    ? `SNODAS ${meta.date_label} (06 UTC) · SNOTEL end of ${meta.snotel_date_label}`
+    : `${meta.date_label} · SNODAS grid and SNOTEL stations`;
+  const ix = meta.snotel_index_pct ?? meta.snotel_median_pct;
+  $('title').textContent = ix == null ? `${meta.region_name}: too early in the season for % of median` : ix < 90 ? `${meta.region_name} snowpack is ${Math.round(ix)}% of median`
+    : ix > 110 ? `${meta.region_name} snowpack is ${Math.round(ix)}% of median` : `${meta.region_name} snowpack is near normal`;
+  $('notes').innerHTML = `Gridded snow: NOAA SNODAS (NSIDC G02158), 1 km, valid 06 UTC on the date. Medians are SNODAS's own, per 1 km cell, for ±3 days of the date over the ${meta.nyrs} earlier winters (${esc(meta.depth_median_years || '')}). % of median is blank where normal water equivalent is under 1 cm; depth vs median is blank where there is no snow now and none normally. Stations: NRCS SNOTEL end-of-day values of the previous day (the same moment as SNODAS), with medians and % of median as NRCS publishes them (1991–2020); the station figure above is NRCS's basin method, total SWE ÷ total median of the stations in view. Station dots are coloured on the same scale as the selected layer; NRCS gives no median snow depth for these sites, so on Depth vs median a station's depth is compared with the SNODAS median depth in its 1 km cell. Terrain: AWS Terrain Tiles. Roads: © OpenStreetMap contributors (ODbL). Counties and state lines: Natural Earth.`;
+  const i = dates.indexOf(dayShown);
+  $('day').value = dayShown; $('day-prev').disabled = i <= 0; $('day-next').disabled = i < 0 || i >= dates.length - 1;
+  $('day-latest').disabled = dayShown === dates[dates.length - 1];
+}
+function buildStations(stations) {
+  const on = $('show-snotel').checked;
+  if (snotelLayer) snotelLayer.remove();
+  onStation = false;
+  stMarkers = stations.map(s => [L.circleMarker([s.lat, s.lon], {radius: 8, color: '#111', weight: 1.4,
+    fillColor: binColor('pct', s.pct), fillOpacity: 1}).bindTooltip(stLabel(s, 'pct')), s]);
+  snotelLayer = L.featureGroup(stMarkers.map(([m, s]) => m
+    .bindPopup(() => stationHTML(s))
+    .on('mouseover', () => { onStation = true; $('hover').style.display = 'none'; })
+    .on('mouseout', () => { onStation = false; })
+    .on('click', e => { L.DomEvent.stopPropagation(e); $('info').innerHTML = stationHTML(s); lastInfo = () => stationHTML(s); })));
+  if (on) snotelLayer.addTo(map);
+}
+// nearest available day to d (prefer the same or an earlier one)
+function nearestDay(d) {
+  if (dates.includes(d)) return d;
+  const before = dates.filter(x => x < d); return before.length ? before[before.length - 1] : dates[0];
+}
+async function loadDay(d, note) {
+  const seq = ++loadSeq;
+  status(`Loading ${d}…`);
+  try {
+    const [dm, gd, stations] = await Promise.all([getJSON(`days/${d}/meta.json`), getJSON(`days/${d}/grid.json`), getJSON(`days/${d}/snotel.json`)]);
+    const g = stat.grid, fields = await decodeGrid(gd.data, gd.fields, g.ny * g.nx);
+    if (seq !== loadSeq) return;                                 // a newer request won
+    meta = {...stat, ...dm};
+    grid = {...g, elev: elevArr, ...fields};
+    dayShown = d;
+    setOverlays();
+    buildStations(stations);
+    setLayer(active);
+    renderHeader(); updateFigs();
+    map.closePopup();
+    if (lastInfo) $('info').innerHTML = lastInfo();
+    $('date-note').hidden = !note; $('date-note').textContent = note || '';
+    try {
+      const u = new URL(location.href);
+      if (d === dates[dates.length - 1]) u.searchParams.delete('date'); else u.searchParams.set('date', d);
+      history.replaceState(null, '', u);
+    } catch (e) {}
+    status('');
+  } catch (err) {
+    if (seq === loadSeq) status(`Could not load ${d}: ${err.message}`);
+  }
+}
+function goDay(d) {
+  const n = nearestDay(d);
+  loadDay(n, n !== d ? `No map for ${d}; showing ${n}.` : '');
+}
+
+async function start() {
+  try {
+    [stat, {dates}] = await Promise.all([getJSON('static.json'), getJSON('dates.json')]);
+    meta = {...stat};
+    const g = stat.grid;
+    elevArr = (await decodeGrid(stat.elev, g.static_fields, g.ny * g.nx)).elev;
+    const [W, S, E, N] = meta.extent, B = [[S, W], [N, E]];
+    towns = meta.towns || [];
+    $('day').min = dates[0]; $('day').max = dates[dates.length - 1];
+
+    map = L.map('map', {zoomSnap: 0.25, maxBounds: L.latLngBounds(B).pad(0.15), maxZoom: 13, attributionControl: true});
+    map.fitBounds(B); map.setMinZoom(Math.floor(map.getZoom()) - 1);
+    if ((meta.presets || []).length) {
+      $('zoom-wrap').hidden = false;
+      $('zoom').innerHTML = meta.presets.map(([n], i) => `<button type="button" data-i="${i}">${esc(n)}</button>`).join('');
+      $('zoom').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+        const [, s, w, n, ea] = meta.presets[+b.dataset.i]; map.flyToBounds([[s, w], [n, ea]], {duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 0.8}); });
+    }
+    map.attributionControl.setPrefix(false).addAttribution('SNODAS · SNOTEL · © OpenStreetMap · AWS Terrain Tiles');
+    L.imageOverlay('hillshade.jpg', B, {interactive: false}).addTo(map);
+    const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+    for (const k of ['danom', 'depth', 'swe', 'pct']) overlays[k] = L.imageOverlay(blank, B, {interactive: false, className: 'snow'});
+
+    status('Loading counties and roads…');
+    const [counties, roads] = await Promise.all([getJSON('counties.json'), getJSON('roads.json')]);
+    countyLayer = L.geoJSON(counties, {style: f => f.properties.s ? {color: '#333', weight: 1.8, opacity: 0.85, fill: false}
+      : {color: '#5a5a5a', weight: 0.9, opacity: 0.7, fill: false, dashArray: '4 3'}, interactive: false}).addTo(map);
+    const rs = {motorway: ['#7a2a0c', 3.4], trunk: ['#a44a14', 2.4], primary: ['#5b5b5b', 1.4]};
+    roadsLayer = L.layerGroup().addTo(map);
+    for (const c of ['primary', 'trunk', 'motorway']) {
+      const fc = {type: 'FeatureCollection', features: roads.features.filter(f => f.properties.c === c)};
+      if (c !== 'primary') L.geoJSON(fc, {style: {color: '#fff', weight: rs[c][1] + 2.4, opacity: 0.85}, interactive: false}).addTo(roadsLayer);
+      L.geoJSON(fc, {style: {color: rs[c][0], weight: rs[c][1], opacity: 0.95},
+        onEachFeature: (f, l) => { if (f.properties.ref) l.bindTooltip(esc(f.properties.ref), {sticky: true, className: 'road-tip'}); }
+      }).addTo(roadsLayer);
+    }
+    townLayer = L.layerGroup(towns.map(([n, la, lo]) => L.marker([la, lo], {interactive: false, keyboard: false,
+      icon: L.divIcon({className: 'city', html: esc(n), iconSize: null, iconAnchor: [3, 7]})}))).addTo(map);
+
+    const hv = $('hover'), hoverOK = matchMedia('(hover:hover)').matches;
+    let hvPending = null;
+    function hoverHTML(v) {
+      if (!v) return '';
+      const el = v.elev == null ? '' : U.elev(v.elev);
+      const d = v.depth == null ? '—' : U.depth(v.depth);
+      let head;
+      if (active === 'danom') head = v.danom == null ? 'No snow (normal)' : `${U.anom(v.danom)} vs median`;
+      else if (active === 'pct') head = v.pct == null ? 'Too little snow normally' : `${v.pct}% of median`;
+      else if (active === 'depth') head = `${d} deep`;
+      else if (active === 'swe') head = v.swe == null ? '—' : `${U.swe(v.swe)} water equiv.`;
+      else head = el || '—';
+      const sub = active === 'danom' ? `depth ${d} · median ${v.dmed == null ? '—' : U.depth(v.dmed)}` :
+                  active === 'none' ? `${v.lat.toFixed(3)}°N ${(-v.lon).toFixed(3)}°W` : `depth ${d}`;
+      return `<b>${esc(head)}</b><span>${esc(sub)}${active !== 'none' && el ? ' · ' + esc(el) : ''}</span>`;
+    }
+    if (hoverOK) {
+      map.on('mousemove', e => {
+        hvPending = e;
+        requestAnimationFrame(() => {
+          if (!hvPending || !grid) return;
+          if (onStation) { hvPending = null; hv.style.display = 'none'; return; }
+          const {latlng, containerPoint: p} = hvPending; hvPending = null;
+          const v = lookup(latlng.lat, latlng.lng);
+          if (!v) { hv.style.display = 'none'; return; }
+          v.lat = latlng.lat; v.lon = latlng.lng;
+          hv.innerHTML = hoverHTML(v); hv.style.display = 'block';
+          const W = map.getSize().x, w = hv.offsetWidth;
+          hv.style.left = (p.x + 16 + w > W ? p.x - 16 - w : p.x + 16) + 'px';
+          hv.style.top = Math.max(4, p.y - 18) + 'px';
+        });
+      });
+      map.on('mouseout movestart', () => { hvPending = null; hv.style.display = 'none'; });
+    }
+
+    map.on('click', e => {
+      if (!grid) return;
+      const {lat, lng} = e.latlng, html = pointHTML(lat, lng, lookup(lat, lng));
+      $('info').innerHTML = html; lastInfo = () => pointHTML(lat, lng, lookup(lat, lng));
+      L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
+    });
+
+    for (const r of document.querySelectorAll('input[name=layer]')) r.addEventListener('change', () => r.checked && setLayer(r.value));
+    $('opacity').addEventListener('input', setOpacity);
+    const tog = (id, lay) => $(id).addEventListener('change', e => { const l = lay(); if (l) e.target.checked ? l.addTo(map) : l.remove(); });
+    tog('show-snotel', () => snotelLayer); tog('show-roads', () => roadsLayer); tog('show-counties', () => countyLayer); tog('show-towns', () => townLayer);
+    active = document.querySelector('input[name=layer]:checked').value;
+    if (imperial) $('u-imperial').checked = true;
+    for (const r of document.querySelectorAll('input[name=units]')) r.addEventListener('change', () => {
+      if (!r.checked) return;
+      imperial = r.value === 'imperial';
+      try { localStorage.setItem('snowmap-units', r.value); } catch (e) {}
+      if (active !== 'none') legendHTML(active);
+      if (dayShown) setOverlays();
+      recolorStations(); map.closePopup();
+      if (lastInfo) $('info').innerHTML = lastInfo();
+    });
+    let figT; map.on('moveend', () => { clearTimeout(figT); figT = setTimeout(updateFigs, 120); });
+
+    $('day').addEventListener('change', e => { if (e.target.value) goDay(e.target.value); });
+    $('day-prev').addEventListener('click', () => { const i = dates.indexOf(dayShown); if (i > 0) loadDay(dates[i - 1]); });
+    $('day-next').addEventListener('click', () => { const i = dates.indexOf(dayShown); if (i >= 0 && i < dates.length - 1) loadDay(dates[i + 1]); });
+    $('day-latest').addEventListener('click', () => loadDay(dates[dates.length - 1]));
+    let want = null;
+    try { want = new URL(location.href).searchParams.get('date'); } catch (e) {}
+    if (want && /^\d{4}-\d{2}-\d{2}$/.test(want)) goDay(want); else await loadDay(dates[dates.length - 1]);
+  } catch (err) {
+    status('Could not load the map data: ' + err.message);
+  }
+}
+start();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
